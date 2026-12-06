@@ -325,6 +325,17 @@
               </div>
             </button>
           </div>
+
+          <!-- Copy Present (Report tab only) -->
+          <div id="copy-present-wrap" class="hidden mt-3">
+            <button type="button" onclick="copyPresentNames()"
+              class="w-full bg-[#274147] hover:bg-[#1d3136] active:scale-95 text-white font-bold text-[12.5px] py-2.5 px-4 rounded-full shadow-md transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+              </svg>
+              <span>Copy Present</span>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -2441,6 +2452,19 @@
       return lines.join('\n');
     }
 
+    // Names of everyone marked present in the class + date on screen, "Last, First" joined by "|"
+    // (the format the LCR highlighter bookmark expects). Includes taps not yet saved to the Sheet.
+    function copyPresentNames() {
+      if (state.rosterLoading && !state.members.length) { showToast('Still loading this class - try again in a moment.'); return; }
+      const names = state.members
+        .filter(m => getEffectiveAttended(m))
+        .map(m => String(m.name || '').trim())
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b));
+      if (!names.length) { showToast('No one is marked present for ' + getClassTitle(state.currentClass) + ' yet.'); return; }
+      copyStringToClipboard(names.join('|'), 'Copied ' + names.length + ' present from ' + getClassTitle(state.currentClass));
+    }
+
     function copyWardReportText() {
       const text = buildWardReportPlainText();
       copyStringToClipboard(text, 'Ward Attendance Summary copied!');
@@ -2507,6 +2531,9 @@
           kpiStrip.classList.remove('grid');
         }
       }
+
+      const cpWrap = document.getElementById('copy-present-wrap');
+      if (cpWrap) cpWrap.classList.toggle('hidden', tab !== 'reports');
 
       if (tab === 'dashboard') renderDashboardInsights();
       if (tab === 'visitors') renderVisitorsViews();
