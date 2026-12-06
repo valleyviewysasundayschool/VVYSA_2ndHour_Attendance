@@ -1779,6 +1779,7 @@
       document.getElementById('stat-day-rate').textContent = dayRate + '%';
       document.getElementById('stat-avg-rate').textContent = 'YTD ' + avgRate + '%';
 
+      normalizeVisitorsToday();
       const vToday = (state.visitorsData && state.visitorsData.dateVisitors) ? state.visitorsData.dateVisitors.length : 0;
       const vFreq = (state.visitorsData && state.visitorsData.frequentVisitors) ? state.visitorsData.frequentVisitors.length : 0;
       document.getElementById('stat-visitors').textContent = vToday;
@@ -2113,7 +2114,32 @@
     // =========================================================================
     // TAB 3: VISITORS TRACKER & MODAL
     // =========================================================================
+    // A visitor who attends more than one class on the same Sunday is ONE visitor, shown once with a badge per class.
+    function mergeDayVisitors(list) {
+      const out = [], idx = {};
+      (list || []).forEach(function(v) {
+        const key = String(v.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const cls = (v.classList && v.classList.length) ? v.classList : (v.className ? [v.className] : []);
+        if (!key) { out.push(v); return; }
+        if (idx[key] === undefined) { idx[key] = out.length; out.push(Object.assign({}, v, { classList: cls.slice() })); return; }
+        const t = out[idx[key]];
+        cls.forEach(function(c) { if (t.classList.indexOf(c) === -1) t.classList.push(c); });
+        if (!t.phone && v.phone) t.phone = v.phone;
+        if (!t.email && v.email) t.email = v.email;
+        if (!t.notes && v.notes) t.notes = v.notes;
+        if ((v.totalVisits || 0) > (t.totalVisits || 0)) t.totalVisits = v.totalVisits;
+        if (v.isMember) { t.isMember = true; t.memberName = v.memberName || t.memberName; }
+      });
+      return out;
+    }
+    function normalizeVisitorsToday() {
+      if (state.visitorsData && Array.isArray(state.visitorsData.dateVisitors)) {
+        state.visitorsData.dateVisitors = mergeDayVisitors(state.visitorsData.dateVisitors);
+      }
+    }
+
     function renderVisitorsViews() {
+      normalizeVisitorsToday();
       const vData = state.visitorsData || { dateVisitors: [], frequentVisitors: [] };
       const todayList = vData.dateVisitors || [];
       const freqList = vData.frequentVisitors || [];
@@ -2133,7 +2159,7 @@
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
                   <span class="text-[13px] font-bold text-[#232323] truncate">${escapeHtml(v.name)}</span>
-                  <span class="text-white text-[9.5px] font-bold px-2 py-0.5 rounded-full" style="background-color:${cTheme.bg}">${escapeHtml(getClassTitle(v.className || state.currentClass))}</span>
+                  ${(v.classList && v.classList.length ? v.classList : [v.className || state.currentClass]).map(function(cn) { const ct = CLASS_THEMES[cn] || CLASS_THEMES['Sunday School']; return `<span class="text-white text-[9.5px] font-bold px-2 py-0.5 rounded-full" style="background-color:${ct.bg}">${escapeHtml(getClassTitle(cn))}</span>`; }).join('')}
                 </div>
                 <div class="text-[10.5px] text-[#666666]">
                   Visit #${v.totalVisits || 1} ${v.phone ? '• ' + escapeHtml(v.phone) : ''} ${v.notes ? '• ' + escapeHtml(v.notes) : ''}
@@ -2388,6 +2414,7 @@
           pending: !!(state.rosterLoading && c === state.currentClass && !mems.length)
         };
       });
+      normalizeVisitorsToday();
       const vToday = (state.visitorsData && state.visitorsData.dateVisitors) ? state.visitorsData.dateVisitors.length : 0;
       return {
         dateStr: state.currentDate,
